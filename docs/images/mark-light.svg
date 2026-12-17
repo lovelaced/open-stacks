@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 30 24" width="90" height="72" role="img" aria-label="Open stacks">
+  <rect x="5" y="1" width="16" height="6" rx="1.5" fill="#16223a"/>
+  <rect x="1" y="9" width="23" height="6" rx="1.5" fill="#ffe45c" stroke="#16223a" stroke-width="1.5"/>
+  <rect x="7" y="17" width="20" height="6" rx="1.5" fill="#16223a"/>
+</svg>
