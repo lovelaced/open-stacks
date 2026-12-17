@@ -1,0 +1,18 @@
+{
+  "name": "@open-stacks/builder",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Builds the search index: streams records into pages and packs, and assembles the root manifest.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@open-stacks/format": "*"
+  },
+  "devDependencies": {
+    "@open-stacks/reader": "*"
+  }
+}

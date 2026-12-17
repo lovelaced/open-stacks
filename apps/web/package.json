@@ -1,0 +1,24 @@
+{
+  "name": "@open-stacks/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The site: search the catalog, see what can be fetched right now, and download files with every piece checked.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@open-stacks/fetcher": "*",
+    "@open-stacks/format": "*",
+    "@open-stacks/reader": "*",
+    "preact": "^10.27.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.0",
+    "vite": "^7.0.0"
+  }
+}

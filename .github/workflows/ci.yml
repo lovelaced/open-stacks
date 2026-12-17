@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the index from the catalogs in data/
+        run: node packages/builder/src/cli.ts build --built-at 2026-01-01T00:00:00Z
+      - name: Build the site against that index
+        run: npm run build --workspace apps/web
+      - name: Scale check, 1 million made-up entries
+        # Fails the run if a lookup stops finding its entry. The numbers it prints
+        # (pages, bytes and round trips per query) are for reading, not asserted.
+        run: |
+          node tools/scale/src/build.ts 1000000 tools/scale/out/ci > build.log
+          grep -v added build.log
+          node tools/scale/src/bench.ts tools/scale/out/ci --rtt 0 --queries 20

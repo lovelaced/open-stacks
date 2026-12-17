@@ -1,0 +1,79 @@
+name: Publish index
+
+# Builds the index from data/, checks which of its files can be fetched right
+# now, stores what the chain does not hold yet on the Bulletin chain (Paseo
+# Next), keeps it renewing, and points the name at it.
+#
+# A fresh machine keeps nothing between runs, so the chain is the memory: the
+# check carries over the results in the index that is published now, and the new
+# root is numbered after it. Safe to run again at any time.
+#
+# Uses public test accounts only, so there are no secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Change nothing on the chain, only report what would be stored
+        type: boolean
+        default: false
+      budget:
+        description: How many files to check. Empty checks all of them, 0 checks none and keeps the published results.
+        type: string
+        default: ''
+  schedule:
+    # Twice a week. Stored data on the test network lapses after two weeks unless
+    # the account's allowance is kept topped up, and a reset wipes everything.
+    # A full check of 14,789 files takes about 45 minutes.
+    - cron: '17 5 * * 1,4'
+
+concurrency:
+  group: publish-index
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: node packages/builder/src/cli.ts build
+      - name: Check what can be fetched
+        env:
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          case "$BUDGET" in
+            '') budget='' ;;
+            *[!0-9]*) echo "budget must be a whole number" >&2; exit 2 ;;
+            *) budget="--budget $BUDGET" ;;
+          esac
+          code=0
+          node packages/probe/src/cli.ts check --dir out --previous published --stop-on-drop $budget || code=$?
+          # 1 means the check stopped early, for example because a host asked it to slow down.
+          # Files it did not reach keep their earlier results, so what it learned is still published.
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+          if [ "$code" -eq 1 ]; then echo "::warning::The check stopped early. Files it did not reach keep their earlier results."; fi
+          node packages/probe/src/cli.ts overlay --dir out
+      - name: Publish
+        run: node packages/publisher/src/cli.ts --dir out ${{ inputs.dry_run && '--dry-run' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: index-root
+          path: |
+            out/root.json
+            out/root.cid
+            out/packs.txt
+            out/liveness-summary.json
+            out/publish-report.json
+          if-no-files-found: ignore
+          retention-days: 30

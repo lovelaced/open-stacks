@@ -1,0 +1,22 @@
+{
+  "name": "@open-stacks/ingest",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Turns the source CID listings and catalogs into normalized records under data/.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "gutenberg": "node src/gutenberg.ts",
+    "apollo": "node src/apollo.ts",
+    "validate": "node src/validate.ts"
+  },
+  "dependencies": {
+    "@ipld/dag-pb": "^4.1.3",
+    "@open-stacks/format": "*",
+    "csv-parse": "^6.0.0",
+    "fast-xml-parser": "^5.0.0",
+    "ipfs-unixfs": "^12.0.0",
+    "multiformats": "^13.4.1"
+  }
+}

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Stacks connection check</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f4ef; --fg: #1d1b16; --muted: #5d584c; --line: #d6d1c4;
+    --ok: #17603a; --bad: #a3261b; --wait: #6a5a17; --surface: #fffdf8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15140f; --fg: #ece8dc; --muted: #a8a290; --line: #38352b;
+      --ok: #7fd3a1; --bad: #ff9c8f; --wait: #e0c868; --surface: #1d1b15;
+    }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 96px 16px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.05rem; margin: 28px 0 8px; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--muted); max-width: 60ch; }
+  #summary { font-weight: 600; }
+  ul.checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  ul.checks li {
+    display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 4px 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  .state { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .state.ok { color: var(--ok); } .state.bad { color: var(--bad); } .state.wait { color: var(--wait); }
+  .name { overflow-wrap: anywhere; }
+  .detail { grid-column: 2; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+  button {
+    font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
+  }
+  button:focus-visible, summary:focus-visible { outline: 3px solid var(--wait); outline-offset: 2px; }
+  pre {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; overflow: auto; font-size: 0.8rem; max-height: 50vh;
+  }
+  summary { cursor: pointer; padding: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connection check</h1>
+  <p class="lede">This page tests what a site served from the Bulletin chain can reach from inside your browser: public IPFS providers, the Bulletin gateway and chain, and browser storage. Nothing is uploaded.</p>
+  <p id="summary" role="status" aria-live="polite">Running checks…</p>
+  <div id="groups"></div>
+  <div class="actions">
+    <button id="rerun" type="button">Run again</button>
+    <button id="download" type="button">Try a download</button>
+  </div>
+  <details>
+    <summary>Raw results</summary>
+    <pre id="raw">{}</pre>
+  </details>
+</main>
+<script type="module">
+const BOOK_DIR = 'bafybeihed26taimp56vqnlxexlmxbbofukxh4j2rm7wftvpggmmp3iw2r4';   // Gutenberg book folder, 60 bytes
+const APOLLO_ROOT = 'QmYneFTUxRCVQsAoBgXU2yFWHiuMCVGSBanqywuZw8Wsuy';              // Apollo photo root block
+const WIKI_ARTICLE = 'bafkreia5wym7fnyz4nru2lnmsds74ey2wrj3hl5v4d3osl7i5g3rdvwe2i'; // one Wikipedia article
+const BULLETIN_BLOB = 'bafk2bzacedwcvtrl4ilcpfherlgzgmshuemkvsamlpbpknx6w2jo4pojt3xye'; // stored by the stage 0 spike
+const BULLETIN_GATEWAY = 'https://paseo-bulletin-next-ipfs.polkadot.io';
+const BULLETIN_RPC = 'https://paseo-bulletin-next-rpc.polkadot.io';
+const BULLETIN_WS = 'wss://paseo-bulletin-next-rpc.polkadot.io';
+const ETH_RPC = 'https://eth-rpc-paseo-next.polkadot.io';
+const TIMEOUT_MS = 20000;
+
+// ---- CID parsing, just enough to pull out the hash ----
+const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function base32Decode(text) {
+  const out = []; let bits = 0, value = 0;
+  for (const ch of text) {
+    const i = B32.indexOf(ch); if (i < 0) throw new Error('bad base32');
+    value = (value << 5) | i; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((value >>> bits) & 0xff); }
+  }
+  return Uint8Array.from(out);
+}
+function base58Decode(text) {
+  let n = 0n;
+  for (const ch of text) { const i = B58.indexOf(ch); if (i < 0) throw new Error('bad base58'); n = n * 58n + BigInt(i); }
+  const out = []; while (n > 0n) { out.unshift(Number(n & 0xffn)); n >>= 8n; }
+  for (const ch of text) { if (ch === '1') out.unshift(0); else break; }
+  return Uint8Array.from(out);
+}
+function varint(bytes, pos) {
+  let value = 0, shift = 0, b;
+  do { b = bytes[pos++]; value += (b & 0x7f) * 2 ** shift; shift += 7; } while (b & 0x80);
+  return [value, pos];
+}
+function parseCid(text) {
+  if (text.startsWith('Qm')) {
+    const bytes = base58Decode(text);
+    return { version: 0, codec: 0x70, hash: bytes[0], digest: bytes.slice(2) };
+  }
+  if (!text.startsWith('b')) throw new Error('unsupported CID text');
+  const bytes = base32Decode(text.slice(1));
+  let pos = 0, version, codec, hash, length;
+  [version, pos] = varint(bytes, pos); [codec, pos] = varint(bytes, pos);
+  [hash, pos] = varint(bytes, pos); [length, pos] = varint(bytes, pos);
+  return { version, codec, hash, digest: bytes.slice(pos, pos + length) };
+}
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+async function checkHash(cidText, bytes) {
+  const cid = parseCid(cidText);
+  if (cid.hash !== 0x12) return 'not checked here';
+  const got = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return hex(got) === hex(cid.digest) ? 'hash matches' : 'HASH MISMATCH';
+}
+
+// ---- individual checks ----
+function rawBlock(origin, cid) {
+  return async (signal) => {
+    const res = await fetch(`${origin}/ipfs/${cid}?format=raw`, { headers: { accept: 'application/vnd.ipld.raw' }, signal });
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const verdict = await checkHash(cid, bytes);
+    return { ok: verdict !== 'HASH MISMATCH', detail: `${bytes.length} bytes, ${verdict}` };
+  };
+}
+function providers(origin, cid) {
+  return async (signal) => {
+    const res = await fetch(`${origin}/routing/v1/providers/${cid}`, { headers: { accept: 'application/json' }, signal });
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    const body = await res.json();
+    const list = body.Providers ?? [];
+    const https = list.filter((p) => (p.Addrs ?? []).some((a) => a.includes('/https') || a.includes('/tls/http'))).length;
+    return { ok: list.length > 0, detail: `${list.length} providers listed, ${https} with an HTTPS address` };
+  };
+}
+async function bulletinRange(signal) {
+  const res = await fetch(`${BULLETIN_GATEWAY}/ipfs/${BULLETIN_BLOB}`, { headers: { range: 'bytes=0-10' }, signal });
+  const text = await res.text();
+  return { ok: res.status === 206 && text === 'open-stacks', detail: `HTTP ${res.status}, got "${text.slice(0, 24)}"` };
+}
+async function bulletinRpc(signal) {
+  const res = await fetch(BULLETIN_RPC, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'bitswap_v1_get', params: [BOOK_DIR] }),
+  });
+  const body = await res.json();
+  if (body.error) return { ok: false, detail: `RPC error ${body.error.code}: ${body.error.message}` };
+  const bytes = Uint8Array.from(body.result.slice(2).match(/../g).map((h) => parseInt(h, 16)));
+  const verdict = await checkHash(BOOK_DIR, bytes);
+  return { ok: verdict === 'hash matches', detail: `${bytes.length} bytes, ${verdict}` };
+}
+function bulletinSocket(signal) {
+  return new Promise((resolve) => {
+    let ws;
+    try { ws = new WebSocket(BULLETIN_WS); } catch (err) { resolve({ ok: false, detail: String(err) }); return; }
+    signal.addEventListener('abort', () => { ws.close(); resolve({ ok: false, detail: 'timed out' }); });
+    ws.onopen = () => ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'system_chain', params: [] }));
+    ws.onmessage = (ev) => { ws.close(); resolve({ ok: true, detail: `chain says "${JSON.parse(ev.data).result}"` }); };
+    ws.onerror = () => resolve({ ok: false, detail: 'socket error' });
+  });
+}
+async function ethRpc(signal) {
+  const res = await fetch(ETH_RPC, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+  });
+  const body = await res.json();
+  return { ok: body.result === '0x190f1b41', detail: `chain id ${body.result ?? JSON.stringify(body.error)}` };
+}
+async function bumpCounter(read, write) {
+  const before = Number(await read()) || 0;
+  await write(before + 1);
+  return { ok: true, detail: before === 0 ? 'works, nothing remembered from an earlier visit' : `works, remembered ${before} earlier visit${before === 1 ? '' : 's'}` };
+}
+const storageChecks = {
+  'Local storage': () => bumpCounter(() => localStorage.getItem('os-visits'), (n) => localStorage.setItem('os-visits', String(n))),
+  'IndexedDB': () => new Promise((resolve, reject) => {
+    const open = indexedDB.open('os-spike', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('kv', 'readwrite'); const store = tx.objectStore('kv');
+      const get = store.get('visits');
+      get.onsuccess = () => {
+        const before = Number(get.result) || 0; store.put(before + 1, 'visits');
+        tx.oncomplete = () => resolve({ ok: true, detail: before === 0 ? 'works, nothing remembered from an earlier visit' : `works, remembered ${before} earlier visit${before === 1 ? '' : 's'}` });
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  }),
+  'Cache storage': async () => {
+    const cache = await caches.open('os-spike');
+    const hit = await cache.match('/os-visits');
+    return bumpCounter(async () => (hit ? hit.text() : '0'), (n) => cache.put('/os-visits', new Response(String(n))));
+  },
+  'Private file system': async () => {
+    const root = await navigator.storage.getDirectory();
+    const handle = await root.getFileHandle('os-visits', { create: true });
+    return bumpCounter(async () => (await handle.getFile()).text(), async (n) => {
+      const w = await handle.createWritable(); await w.write(String(n)); await w.close();
+    });
+  },
+};
+async function workerCheck() {
+  const url = URL.createObjectURL(new Blob(['postMessage("hi")'], { type: 'text/javascript' }));
+  return new Promise((resolve) => {
+    try {
+      const w = new Worker(url);
+      w.onmessage = () => { w.terminate(); resolve({ ok: true, detail: 'a background worker started' }); };
+      w.onerror = () => resolve({ ok: false, detail: 'worker failed to start' });
+    } catch (err) { resolve({ ok: false, detail: String(err) }); }
+  });
+}
+function environment() {
+  let framed = true; try { framed = window.top !== window; } catch { framed = true; }
+  return {
+    origin: location.origin, framed, secureContext: isSecureContext, crossOriginIsolated,
+    serviceWorkerApi: 'serviceWorker' in navigator, webTransport: 'WebTransport' in window,
+    webRtc: 'RTCPeerConnection' in window, saveFilePicker: 'showSaveFilePicker' in window,
+    decompressionStream: 'DecompressionStream' in window, userAgent: navigator.userAgent,
+  };
+}
+
+const GROUPS = [
+  ['Public IPFS providers', [
+    ['Gutenberg storage provider (main2.ezpdpz.net)', rawBlock('https://main2.ezpdpz.net', BOOK_DIR)],
+    ['Wikipedia storage provider (a-fil-http.aur.lu)', rawBlock('https://a-fil-http.aur.lu', WIKI_ARTICLE)],
+    ['Filebase provider (trustless.filebase.io)', rawBlock('https://trustless.filebase.io', APOLLO_ROOT)],
+    ['Pinata provider (gateway-v1.pinata.cloud)', rawBlock('https://gateway-v1.pinata.cloud', APOLLO_ROOT)],
+    ['Filebase gateway (ipfs.filebase.io)', rawBlock('https://ipfs.filebase.io', BOOK_DIR)],
+    ['ChainSafe gateway (ipfs.orbitor.dev)', rawBlock('https://ipfs.orbitor.dev', BOOK_DIR)],
+  ]],
+  ['Provider lookup', [
+    ['delegated-ipfs.dev', providers('https://delegated-ipfs.dev', APOLLO_ROOT)],
+    ['cid.contact', providers('https://cid.contact', APOLLO_ROOT)],
+  ]],
+  ['Bulletin chain', [
+    ['Gateway, whole block with a public IPFS CID', rawBlock(BULLETIN_GATEWAY, BOOK_DIR)],
+    ['Gateway, byte range', bulletinRange],
+    ['Node, one block over HTTPS', bulletinRpc],
+    ['Node, WebSocket', bulletinSocket],
+    ['Name lookup endpoint', ethRpc],
+  ]],
+  ['Browser storage', Object.entries(storageChecks).map(([name, fn]) => [name, () => fn()])],
+  ['Browser features', [['Background worker', () => workerCheck()]]],
+];
+
+const results = { startedAt: null, environment: null, checks: {} };
+window.__spike = results;
+
+function render(root) {
+  root.textContent = '';
+  for (const [group, checks] of GROUPS) {
+    const h = document.createElement('h2'); h.textContent = group; root.append(h);
+    const list = document.createElement('ul'); list.className = 'checks';
+    for (const [name] of checks) {
+      const li = document.createElement('li'); li.dataset.name = name;
+      li.innerHTML = '<span class="state wait">Waiting</span><span class="name"></span><span class="detail"></span>';
+      li.querySelector('.name').textContent = name; list.append(li);
+    }
+    root.append(list);
+  }
+}
+function update(name, state, label, detail) {
+  const li = [...document.querySelectorAll('li[data-name]')].find((el) => el.dataset.name === name);
+  if (!li) return;
+  const el = li.querySelector('.state'); el.className = `state ${state}`; el.textContent = label;
+  li.querySelector('.detail').textContent = detail;
+}
+async function runAll() {
+  const summary = document.getElementById('summary');
+  results.startedAt = new Date().toISOString(); results.environment = environment(); results.checks = {}; results.done = false;
+  render(document.getElementById('groups'));
+  summary.textContent = 'Running checks…';
+  const jobs = [];
+  for (const [, checks] of GROUPS) for (const [name, fn] of checks) {
+    jobs.push((async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      const started = performance.now();
+      let outcome;
+      try { outcome = await fn(controller.signal); }
+      catch (err) { outcome = { ok: false, detail: controller.signal.aborted ? 'timed out' : `${err.name}: ${err.message}` }; }
+      clearTimeout(timer);
+      const ms = Math.round(performance.now() - started);
+      results.checks[name] = { ...outcome, ms };
+      update(name, outcome.ok ? 'ok' : 'bad', outcome.ok ? 'Works' : 'Failed', `${outcome.detail} · ${ms} ms`);
+    })());
+  }
+  await Promise.all(jobs);
+  const all = Object.values(results.checks); const passed = all.filter((c) => c.ok).length;
+  results.done = true;
+  summary.textContent = `${passed} of ${all.length} checks passed.`;
+  document.getElementById('raw').textContent = JSON.stringify(results, null, 2);
+}
+document.getElementById('rerun').addEventListener('click', runAll);
+document.getElementById('download').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(results, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'open-stacks-check.json';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+runAll();
+</script>
+</body>
+</html>

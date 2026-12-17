@@ -1,0 +1,18 @@
+{
+  "name": "@open-stacks/probe",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Finds out which files in the index can be fetched right now, and writes the answer as the overlay the reader shows next to each entry.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@open-stacks/builder": "*",
+    "@open-stacks/fetcher": "*",
+    "@open-stacks/format": "*",
+    "@open-stacks/reader": "*"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "version": 3,
+  "previous_contenthash": null,
+  "deployed_at": "2026-12-16T22:24:44.162Z",
+  "framework": null,
+  "files": {
+    "index.html": {
+      "cid": "bafkreieosor5ol3ac6eizlsn7bxnb5icarg2flz7yfca2tlcjonkdf7ada",
+      "type": "volatile",
+      "size": 15487
+    }
+  },
+  "stableBlockOrder": [],
+  "blocks": [
+    "bafkreiewtmqsyvq3mizo5qpje2dxx2bt7ry74ay2dh6dp4igvzxznlqfc4",
+    "bafkreieosor5ol3ac6eizlsn7bxnb5icarg2flz7yfca2tlcjonkdf7ada",
+    "bafybeiayfqveusqa3t64odlemhgnxdbctkssonxrkwyuk75kfhcp2n73bu",
+    "bafybeigctjrqhsmb6qtyvgferwlcaeblg5l6dd6onpwwqcqpikr4jtclzq"
+  ],
+  "chunks": {}
+}

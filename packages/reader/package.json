@@ -1,0 +1,23 @@
+{
+  "name": "@open-stacks/reader",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Reads the search index in a browser: fetches pages by byte range, checks them, and answers queries.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.8.0",
+    "@open-stacks/format": "*"
+  },
+  "devDependencies": {
+    "@open-stacks/builder": "*",
+    "multiformats": "^13.4.1"
+  }
+}

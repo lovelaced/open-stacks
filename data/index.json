@@ -1,0 +1,29 @@
+{
+  "collections": [
+    {
+      "id": "gutenberg-es",
+      "file": "gutenberg-es.ndjson",
+      "name": "Project Gutenberg, Spanish shelf",
+      "description": "Books in Spanish from Project Gutenberg, the volunteer-run library of ebooks whose copyright has run out. Each book is a web page you can read or save.",
+      "licence": "Public domain in the United States. Copyright terms differ by country, so check the rules where you live before you download.",
+      "licenceUrl": "https://www.gutenberg.org/policy/permission.html",
+      "source": "Project Gutenberg, added to IPFS by the gutenberg-to-ipfs project",
+      "sourceUrl": "https://github.com/ipfs-shipyard/gutenberg-to-ipfs",
+      "itemUrl": "https://www.gutenberg.org/ebooks/{id}",
+      "hosts": ["https://main2.ezpdpz.net"]
+    },
+    {
+      "id": "apollo",
+      "file": "apollo.ndjson",
+      "name": "Project Apollo Archive",
+      "description": "Photos from the Apollo missions, as NASA's Johnson Space Center first released them: full-size scans of the astronauts' film, without retouching.",
+      "licence": "Public domain. NASA's photos are not under copyright in the United States.",
+      "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "source": "Project Apollo Archive, copied to IPFS and listed in the IPFS community's dataset list",
+      "sourceUrl": "https://github.com/ipfs/awesome-ipfs",
+      "itemUrl": "https://www.flickr.com/photos/projectapolloarchive/{flickrId}",
+      "hosts": ["https://trustless.filebase.io", "https://gateway-v1.pinata.cloud"]
+    }
+  ],
+  "segments": [["gutenberg-es", "apollo"]]
+}

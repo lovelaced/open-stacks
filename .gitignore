@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-*/
+.DS_Store
+*.log
+.env
+.env.*
+coverage/
+playwright-report/
+test-results/
+tools/spikes/out/
+.papi/
+tools/ingest/.cache/
+out/
+tools/scale/out/

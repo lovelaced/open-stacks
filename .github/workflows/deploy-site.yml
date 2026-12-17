@@ -1,0 +1,43 @@
+name: Deploy site
+
+# Builds the site and puts it on the Bulletin chain under open-stacks.paseo.
+# This must run here and not on a laptop: on a machine where someone is signed
+# in to bulletin-deploy, the tool hands the name to that person's account, and
+# after that this workflow can no longer update it.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every five days. The site's files lapse after two weeks unless stored again.
+    - cron: '41 4 */5 * *'
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Find the published index
+        # The site carries the index root it was built with, so it can start
+        # without asking the name service first.
+        run: |
+          root=$(node --input-type=module -e "import { readPointer } from '@open-stacks/reader'; console.log((await readPointer()) ?? '')")
+          test -n "$root" || { echo "No index has been published yet. Run the Publish index workflow first."; exit 1; }
+          echo "VITE_ROOT_CID=$root" >> "$GITHUB_ENV"
+          echo "Index root: $root"
+      - name: Build
+        run: npm run build --workspace apps/web
+      - name: Deploy
+        run: npx -y bulletin-deploy@0.27.0 apps/web/dist open-stacks.paseo --js-merkle --no-manifest --force-store

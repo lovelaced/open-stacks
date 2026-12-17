@@ -1,0 +1,19 @@
+{
+  "name": "@open-stacks/publisher",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Puts a built index on the Bulletin chain and keeps it there: stores what is missing, registers renewal, and keeps the storage allowance alive.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@open-stacks/format": "*",
+    "@open-stacks/reader": "*",
+    "@polkadot-labs/hdkd": "^0.0.28",
+    "@polkadot-labs/hdkd-helpers": "^0.0.30",
+    "polkadot-api": "^3.1.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@open-stacks/scale",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Builds synthetic indexes of any size and measures what queries cost against them.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@open-stacks/builder": "*",
+    "@open-stacks/format": "*",
+    "@open-stacks/reader": "*",
+    "multiformats": "^13.4.1"
+  }
+}

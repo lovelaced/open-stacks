@@ -1,0 +1,17 @@
+{
+  "name": "@open-stacks/format",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Shared index format: codecs, tokenizer and CID helpers used by the builder and the reader.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.8.0",
+    "fflate": "0.8.2",
+    "multiformats": "^13.4.1"
+  }
+}
