@@ -22,15 +22,15 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-    <img src="docs/images/home-light.png" alt="The first screen: a search box, two shelves to browse, and a few entries marked Available" width="160">
+    <img src="docs/images/home-light.png" alt="The first screen: a search box, two shelves to browse, and a few entries marked Available" width="144">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
-    <img src="docs/images/search-light.png" alt="Seven results for the search cervantes, with the matched word marked in yellow in titles and authors" width="160">
+    <img src="docs/images/search-light.png" alt="Seven results for the search cervantes, with the matched word marked in yellow in titles and authors" width="144">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/entry-dark.png">
-    <img src="docs/images/entry-light.png" alt="The entry for Meditaciones del Quijote after a download, saying all 3 pieces match the file's address" width="160">
+    <img src="docs/images/entry-light.png" alt="The entry for Meditaciones del Quijote after a download, saying all 3 pieces match the file's address" width="144">
   </picture>
 </p>
 
