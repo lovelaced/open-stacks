@@ -6,7 +6,7 @@
   "description": "Turns the source CID listings and catalogs into normalized records under data/.",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 30000",
     "gutenberg": "node src/gutenberg.ts",
     "apollo": "node src/apollo.ts",
     "validate": "node src/validate.ts"

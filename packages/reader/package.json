@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout 30000"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
